@@ -543,3 +543,19 @@ def test_remote_port_refusal_surfaces_through_the_mcp_tool(fake_scan) -> None:
     assert result.is_error
     assert "port scanning" in result.content[0].text
     assert fake_scan == []
+
+
+def test_authenticated_clients_get_higher_per_ip_cap() -> None:
+    lim = ms.Limits(per_ip_per_hour=2, per_ip_auth_per_hour=4,
+                    per_host_per_hour=99, clock=Clock())
+    for host in ("a.com", "b.com", "c.com", "d.com"):
+        lim.admit("1.1.1.1", host, authenticated=True)
+    with pytest.raises(ms.ToolError, match="Rate limit"):
+        lim.admit("1.1.1.1", "e.com", authenticated=True)
+    # anonymous callers from the same IP keep the lower cap
+    lim2 = ms.Limits(per_ip_per_hour=2, per_ip_auth_per_hour=4,
+                     per_host_per_hour=99, clock=Clock())
+    lim2.admit("1.1.1.1", "a.com")
+    lim2.admit("1.1.1.1", "b.com")
+    with pytest.raises(ms.ToolError, match="Rate limit"):
+        lim2.admit("1.1.1.1", "c.com")

@@ -211,14 +211,34 @@ def checks_for(mode: str) -> ChecksResult:
 # ── hosted limits ───────────────────────────────────────────────────────────
 
 
+def _has_devcalls_auth(headers: Any) -> bool:
+    """True when both DevCalls credential headers are present and well-formed.
+
+    Only used to pick the rate-limit bucket; consume_devcalls_quota still
+    validates the token and charges the pooled allowance (fail-closed).
+    """
+    values = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    authorization = values.get("authorization", "")
+    workspace = values.get("x-devcalls-workspace", "").strip()
+    if not authorization.lower().startswith("bearer ") or not workspace:
+        return False
+    try:
+        UUID(workspace)
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return True
+
+
 class Limits:
     """Rate limits, cache and concurrency for the public server."""
 
-    def __init__(self, *, per_ip_per_hour: int = 8, per_host_per_hour: int = 6,
+    def __init__(self, *, per_ip_per_hour: int = 8, per_ip_auth_per_hour: int = 60,
+                 per_host_per_hour: int = 6,
                  global_per_hour: int = 300, cache_ttl: float = 600.0,
                  max_concurrent: int = 3, cache_max: int = 256,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.per_ip = per_ip_per_hour
+        self.per_ip_auth = per_ip_auth_per_hour
         self.per_host = per_host_per_hour
         self.global_cap = global_per_hour
         self.cache_ttl = cache_ttl
@@ -241,7 +261,7 @@ class Limits:
                 table.pop(stale, None)
         return table.setdefault(key, deque())
 
-    def admit(self, ip: str, host: str) -> None:
+    def admit(self, ip: str, host: str, authenticated: bool = False) -> None:
         """Consume one scan from every budget, or raise ToolError saying which is full."""
         now = self.clock()
         g, i, h = self._global, self._bucket(self._ip, ip), self._bucket(self._host, host)
@@ -250,10 +270,15 @@ class Limits:
         if len(g) >= self.global_cap:
             raise ToolError("The public VibeCheck server is at capacity this hour. Try again "
                             "later, or run it locally: pip install 'vibecheck[mcp]' && vibecheck-mcp")
-        if len(i) >= self.per_ip:
+        cap = self.per_ip_auth if authenticated else self.per_ip
+        if len(i) >= cap:
             wait = int(3600 - (now - i[0])) // 60 + 1
-            raise ToolError(f"Rate limit: {self.per_ip} scans per hour per client. Try again in "
-                            f"~{wait} min, or run VibeCheck locally for unlimited scans.")
+            hint = ("Your DevCalls plan allowance also applies."
+                    if authenticated else
+                    "Sign in with a DevCalls token (API/MCP) for higher limits, "
+                    "or run VibeCheck locally for unlimited scans.")
+            raise ToolError(f"Rate limit: {cap} scans per hour per client. Try again in "
+                            f"~{wait} min. {hint}")
         if len(h) >= self.per_host:
             raise ToolError(f"{host} has been scanned {self.per_host} times in the last hour; "
                             "this server limits scans per target so it cannot be used to "
@@ -519,7 +544,7 @@ def build_server(mode: str = "local", *, limits: Limits | None = None) -> MCPSer
         if hit is not None:
             return hit
         host = key.split("://", 1)[1].split("/", 1)[0]
-        limits.admit(client_ip(ctx), host)
+        limits.admit(client_ip(ctx), host, authenticated=_has_devcalls_auth(getattr(ctx, "headers", None)))
         await consume_devcalls_quota(getattr(ctx, "headers", None))
         started = time.monotonic()
         async with limits.slots:
@@ -716,7 +741,7 @@ def build_http_app(server: MCPServer, *, host: str, allowed_hosts: list[str]):
         ip = client_ip(_Ctx(request.headers))
         try:
             if _limits is not None:
-                _limits.admit(ip, host)
+                _limits.admit(ip, host, authenticated=_has_devcalls_auth(request.headers))
             await consume_devcalls_quota(request.headers)
         except ToolError as exc:
             message = str(exc)
