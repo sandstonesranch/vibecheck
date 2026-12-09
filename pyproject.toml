@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibecheck-scanner"
+version = "0.1.0"
+description = "Vibe-coding safety scanner: signals with evidence, not verdicts."
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27", "typer>=0.12", "rich>=13", "pydantic>=2.6",
+  "selectolax>=0.3", "psutil>=5.9", "cryptography>=42",
+]
+
+[project.urls]
+Homepage = "https://vibe.devcalls.io"
+Repository = "https://github.com/sandstonesranch/vibecheck"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10"]
+browser = ["playwright>=1.44"]
+mcp = ["mcp>=2.0", "uvicorn>=0.30"]
+
+[project.scripts]
+vibecheck = "vibecheck.cli:main"
+vibecheck-mcp = "vibecheck.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "C4", "SIM", "RUF"]
+ignore = ["S101", "S311", "E501"]
+
+
+# B008: typer.Option in defaults is the framework's documented idiom.
+# S105: these are constant *names* and env-var keys, not credentials.
+# UP042: StrEnum needs 3.11+ only; str+Enum keeps the floor portable.
+# N818: BlockedTarget/UnsafeArchive read better than ...Error at call sites.
+# SIM102: nesting keeps the capability gate visually separate from the
+#   runtime precondition inside it; flattening hides which one failed.
+extend-ignore = ["B008", "S105", "UP042", "N818", "SIM102"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+# Dev harnesses: polling a server until it answers is a retry loop, not a
+# swallowed error, and nested client context managers read better here.
+"scripts/*" = ["S112", "SIM117"]
+# Invoking git by name is deliberate; the args are never user-interpolated.
+"src/vibecheck/inputs/adapters.py" = ["S603", "S607"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["network: hits the real network; excluded in CI"]

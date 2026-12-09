@@ -1,0 +1,31 @@
+Fonts served from this directory
+===============================
+
+Both faces are used under the SIL Open Font License, Version 1.1, which permits
+redistribution and self-hosting. They are served from this origin rather than a
+font CDN, so loading vibe.devcalls.io makes no third-party request.
+
+VT323
+  Designer: Peter Hull
+  Copyright (c) 2011, Peter Hull (peter.hull@oikoi.com)
+  Licence: SIL Open Font License 1.1
+  Upstream: https://fonts.google.com/specimen/VT323
+  Files: vt323-latin.woff2, vt323-latin-ext.woff2
+
+Press Start 2P
+  Designer: CodeMan38
+  Copyright (c) 2012, Cody "CodeMan38" Boisclair (cody@zone38.net)
+  Licence: SIL Open Font License 1.1
+  Upstream: https://fonts.google.com/specimen/Press+Start+2P
+  Files: pressstart2p-latin.woff2, pressstart2p-latin-ext.woff2
+
+The .woff2 files are the unmodified latin and latin-ext subsets published by
+Google Fonts. Full licence text: https://openfontlicense.org/
+
+Note for future edits
+---------------------
+Neither font contains box-drawing or block-element glyphs (U+2500-U+259F), and
+their advance widths differ from a normal monospace face. The sample-report
+blocks on the page (.term pre, pre.cmd, code) are therefore pinned to the system
+monospace stack via the --mono custom property. Switching them to a pixel face
+breaks the frame alignment of the ASCII report.

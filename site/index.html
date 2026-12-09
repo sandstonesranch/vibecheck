@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VibeCheck — safety scanner for AI-generated apps</title>
+<meta name="description" content="Scan a site, repo or export for vibe-coding signals, leaked keys, missing row-level security and stubbed features. Signals with evidence, never verdicts.">
+<link rel="canonical" href="https://vibe.devcalls.io/">
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/static/icon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VibeCheck">
+<meta property="og:title" content="VibeCheck — safety scanner for AI-generated apps">
+<meta property="og:description" content="Shipped something you vibe-coded? Find out what it's leaking before someone else does.">
+<meta property="og:url" content="https://vibe.devcalls.io/">
+<meta property="og:image" content="https://vibe.devcalls.io/static/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="https://vibe.devcalls.io/static/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c1824">
+<link rel="preload" href="/static/fonts/vt323-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/pressstart2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Self-hosted, SIL Open Font License 1.1. See /static/fonts/OFL.txt.
+     VT323 is the DEC VT220 terminal face -- the body text. Press Start 2P is the
+     8-bit display face -- headings, nav, buttons. Nothing loads from a font CDN.
+     Neither font carries box-drawing or block glyphs (U+2500-259F), so the
+     sample-report blocks deliberately stay on a real monospace stack: swapping
+     them to a pixel face collapses the frame alignment. */
+  @font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;
+    src:url(/static/fonts/vt323-latin.woff2) format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;
+    src:url(/static/fonts/vt323-latin-ext.woff2) format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  @font-face{font-family:'Press Start 2P';font-style:normal;font-weight:400;font-display:swap;
+    src:url(/static/fonts/pressstart2p-latin.woff2) format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:'Press Start 2P';font-style:normal;font-weight:400;font-display:swap;
+    src:url(/static/fonts/pressstart2p-latin-ext.woff2) format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+  :root{
+    /* Sampled from the VibeCheck logo. Cyan is the brand, red is reserved for
+       danger and red-team surfaces -- never decoration. */
+    --bg:#0a131c; --panel:#0c1824; --panel2:#16222e; --line:#22303d;
+    --ink:#e8f4f8; --dim:#8fa5b5; --ice:#b9d4e0;
+    --cyan:#3bdee8; --cyan-hot:#00f1fe; --cyan-deep:#1a7f8a;
+    --red:#ff2641; --red-dim:#da374d;
+    --ok:#35d58a; --ok-dim:#1e8f5d;
+    --warn:#f5b942;
+    /* Typography: a 1980s home computer, not a SaaS landing page. */
+    --term:'VT323',ui-monospace,SFMono-Regular,"Courier New",monospace;
+    --pix:'Press Start 2P','VT323',ui-monospace,"Courier New",monospace;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  /* VT323 has a small x-height for its em, so the whole rem scale steps up. */
+  html{scroll-behavior:smooth;font-size:18px}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5;
+    font-size:1.08rem;letter-spacing:.015em;font-family:var(--term)}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,pre{font-family:var(--mono);letter-spacing:0}
+  .wrap{max-width:960px;margin:0 auto;padding:0 22px}
+
+  header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header .wrap{display:flex;align-items:center;gap:14px;min-height:64px}
+  .logo{display:flex;align-items:center}
+  .logo img{display:block;height:34px;width:auto}
+  @media(max-width:620px){.logo img{height:28px}}
+  .tag{font-size:.8rem;color:var(--dim);border:1px solid var(--line);padding:2px 9px;border-radius:999px}
+  header nav{margin-left:auto;display:flex;gap:16px;font-family:var(--pix);font-size:.55rem;
+    letter-spacing:0;line-height:1.4}
+  header nav a{color:var(--ice)}
+  .nav-toggle{display:none;background:none;border:0;color:var(--ink);font-size:1.4rem;line-height:1;padding:6px;cursor:pointer}
+  .nav-toggle .bar{display:block;width:22px;height:2px;background:currentColor;margin:5px 0;border-radius:1px;transition:transform .18s,opacity .18s}
+  .nav-toggle.open .bar:nth-child(1){transform:translateY(7px) rotate(45deg)}
+  .nav-toggle.open .bar:nth-child(2){opacity:0}
+  .nav-toggle.open .bar:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+  .nav-menu{position:absolute;top:64px;left:0;right:0;background:var(--panel);border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:14px 22px;gap:10px;z-index:25}
+  .nav-menu.open{display:flex}
+  .nav-menu a{padding:9px 0;color:var(--ice);font-family:var(--pix);font-size:.6rem;letter-spacing:0}
+  .nav-menu a:hover{color:#fff}
+  @media(max-width:620px){
+    header nav{display:none}
+    .nav-toggle{display:block}
+    .tag{display:none}
+  }
+
+  .hero{padding:72px 0 54px;border-bottom:1px solid var(--line)}
+  h1{font-family:var(--pix);font-size:clamp(1rem,3vw,1.58rem);line-height:1.62;margin:0 0 22px;
+    letter-spacing:0;font-weight:400}
+  h1 em{font-style:normal;color:var(--cyan)}
+  .lede{font-size:1.18rem;color:var(--dim);max-width:60ch;margin:0 0 28px}
+  .cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-block;padding:14px 20px;border-radius:9px;font-family:var(--pix);
+    font-weight:400;font-size:.62rem;letter-spacing:0;line-height:1.3}
+  .btn-main{background:var(--cyan);color:#04121a}
+  .btn-main:hover{background:#6ff0f8;text-decoration:none}
+  .btn-ghost{border:1px solid var(--line);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--cyan-deep);text-decoration:none}
+
+  section{padding:56px 0;border-bottom:1px solid var(--line)}
+  h2{font-family:var(--pix);font-size:clamp(.78rem,2.1vw,1.02rem);margin:0 0 14px;
+    letter-spacing:0;font-weight:400;line-height:1.55}
+  .sub{color:var(--dim);margin:0 0 26px;max-width:62ch}
+  h3{font-family:var(--pix);font-size:.68rem;margin:0 0 10px;letter-spacing:0;font-weight:400;
+    line-height:1.55}
+
+  .term{background:#07101a;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 18px 40px -26px rgba(0,0,0,.9)}
+  .term-bar{display:flex;align-items:center;gap:7px;padding:10px 14px;background:var(--panel2);
+    border-bottom:1px solid var(--line)}
+  .dot{width:11px;height:11px;border-radius:50%;background:#2b3946}
+  .term-bar span{margin-left:8px;font-family:var(--mono);font-size:.7rem;color:var(--dim);letter-spacing:0}
+  .term pre{margin:0;padding:18px;font-size:.74rem;line-height:1.55;overflow-x:auto;color:#d4e8ef}
+  .term .muted{color:#7e94a3}
+  .term .mint{color:var(--cyan)}
+  .term .crit{color:#ff6072;font-weight:700}
+  .term .low{color:#6fd9e4}
+  .term .warnc{color:var(--warn)}
+
+  .grid{display:grid;gap:18px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:760px){.g3,.g2{grid-template-columns:1fr}}
+  /* Without this a scrolling <pre> inside a grid cell sizes the track to its
+     longest line, which pushed the whole page ~420px sideways on a phone. */
+  .grid>*{min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+  .card p{margin:0;color:var(--dim);font-size:1rem}
+  .card-icon{width:36px;height:36px;margin-bottom:12px;display:block}
+  .card .n{color:var(--cyan);font-family:var(--pix);font-size:.5rem;letter-spacing:.05em;
+    text-transform:uppercase;display:block;margin-bottom:11px;line-height:1.5}
+  .card .n-red{color:var(--red)}
+  .card .n-ok{color:var(--ok)}
+  .card-soon{border-color:rgba(255,38,65,.35);background:linear-gradient(180deg,rgba(255,38,65,.05),transparent)}
+  .card-ok{border-color:rgba(53,213,138,.35);background:linear-gradient(180deg,rgba(53,213,138,.05),transparent)}
+  .status{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;font-size:.95rem;color:var(--dim)}
+  .status span{border:1px solid var(--line);border-radius:999px;padding:5px 13px;background:var(--panel)}
+  .status b{color:var(--cyan);font-weight:600}
+  .status .pend b{color:var(--red)}
+
+  table{width:100%;border-collapse:collapse;font-size:1rem;margin-top:6px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--ice);font-family:var(--pix);font-weight:400;font-size:.52rem;letter-spacing:.02em;
+    line-height:1.5}
+  td.c{text-align:center}
+  .yes{color:var(--cyan);font-weight:700}
+  .no{color:#4a5b68}
+  .part{color:var(--warn)}
+  .scroll{overflow-x:auto}
+
+  pre.cmd{background:#07101a;border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+    font-size:.78rem;overflow-x:auto;margin:0 0 12px;color:#d4e8ef;max-width:100%}
+  .note{font-size:.98rem;color:var(--dim)}
+  ul.tight{margin:8px 0 0;padding-left:20px;color:var(--dim);font-size:1rem}
+  ul.tight li{margin-bottom:6px}
+
+  .band{display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:6px 15px;font-size:.95rem;color:var(--dim);margin-bottom:22px}
+  .band b{color:var(--cyan)}
+
+  footer{padding:30px 0 50px;color:var(--dim);font-size:.95rem}
+  footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  footer a{color:var(--ice)}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <a href="/" class="logo" aria-label="VibeCheck home">
+    <img src="/static/logo-nav.png" alt="VibeCheck" width="332" height="80"></a>
+  <span class="tag">v0.1 · preview</span>
+  <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu">
+    <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+  </button>
+  <nav id="navMenu" class="nav-menu">
+    <a href="#how">How it works</a>
+    <a href="#inputs">What it scans</a>
+    <a href="#safety">Safety</a>
+    <a href="https://devcalls.io">DevCalls</a>
+  </nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div class="band">Code vulnerability &amp; <b>red team</b> scanner</div>
+  <h1>You vibe-coded it.<br>Now find out <em>what it's leaking.</em></h1>
+  <p class="lede">VibeCheck scans a site, a repo, or a Lovable/Bolt export and reports what the
+    generator left behind — exposed keys, tables with no row-level security, buttons wired to
+    nothing. Every finding comes with the evidence and a confidence level.</p>
+  <div class="cta">
+    <a class="btn btn-main" href="#install">Scan your app</a>
+    <a class="btn btn-ghost" href="#report">See a real report</a>
+  </div>
+  <div class="status">
+    <span>Shipping now: <b>static, passive, browser &amp; red-team scanning</b></span>
+  </div>
+</div></div>
+
+<section id="report"><div class="wrap">
+  <h2>A real scan, not a mock-up</h2>
+  <p class="sub">This is actual output against a deliberately vibe-coded test app. Every line is
+    produced by the scanner — nothing here is illustrative.</p>
+
+  <div class="term">
+    <div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i>
+      <span>vibecheck scan --path ./my-app</span></div>
+<pre>╭───────────────────────────── VibeCheck ─────────────────────────────╮
+│ my-saas-app                                                         │
+│ Vibe score  <span class="warnc">██████████████████░░</span>  90/100  Heavy vibe signals        │
+╰─────────────────────────────────────────────────────────────────────╯
+  <span class="muted">builder:</span> Lovable   <span class="muted">framework:</span> Next.js, React   <span class="muted">backend:</span> Supabase
+
+ <span class="crit">3 critical</span>    <span class="low">6 low</span>    <span class="muted">10 info</span>
+
+          Finding                                   Where
+<span class="crit">CRITICAL</span>  Supabase service-role JWT in src/App.tsx   <span class="muted">src/App.tsx:6</span>
+<span class="crit">CRITICAL</span>  Stripe key in src/config.ts               <span class="muted">src/config.ts:1</span>
+<span class="crit">CRITICAL</span>  2 Supabase tables created without RLS     <span class="muted">001_init.sql:2</span>
+<span class="low">LOW</span>       1 explicitly unimplemented code path(s)   <span class="muted">src/App.tsx:21</span>
+<span class="low">LOW</span>       1 hardcoded mock dataset(s)               <span class="muted">src/App.tsx:9</span>
+<span class="low">LOW</span>       2 event handler(s) with an empty body     <span class="muted">src/App.tsx:16</span>
+<span class="low">LOW</span>       4 link(s) that go nowhere                 <span class="muted">src/App.tsx:29</span>
+<span class="low">LOW</span>       1 'coming soon' style placeholder(s)      <span class="muted">src/App.tsx:37</span>
+<span class="low">LOW</span>       No licence file and no licence field      <span class="muted">.</span>
+
+  <span class="muted">11 check(s) did not run:
+    security.headers — needs a reachable site (--url)
+    browser — browser checks are opt-in: pass --browser
+    honesty.dead_click — browser checks are opt-in: pass --browser
+    …and 8 more
+
+  Signals with evidence, not verdicts. A short report is not a clean one.</span></pre>
+  </div>
+  <p class="note" style="margin-top:14px">Also writes JSON and Markdown:
+    <code>--json report.json --markdown report.md</code>. Exits non-zero on findings, so it drops
+    straight into CI.</p>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>What it actually looks for</h2>
+  <p class="sub">Five things, calibrated for how AI builders fail rather than generic OWASP noise.</p>
+  <div class="grid g3">
+    <div class="card"><img src="/static/icons/security.png?v=3" alt="" class="card-icon"><span class="n">01 · Security</span>
+      <h3>The stuff that gets you breached</h3>
+      <p>Service-role keys in the client bundle. Supabase tables created without
+        <code>ENABLE ROW LEVEL SECURITY</code> — the single most common way these apps leak every
+        row to anyone. Plus headers, TLS, cookies, exposed <code>.env</code>.</p></div>
+    <div class="card"><img src="/static/icons/honesty.png?v=3" alt="" class="card-icon"><span class="n">02 · Honesty</span>
+      <h3>Does it do what it looks like it does?</h3>
+      <p>Handlers with empty bodies, mock data where an API call belongs, links to nowhere,
+        placeholder copy you forgot was live. The gap between a demo and a product.</p></div>
+    <div class="card"><img src="/static/icons/vibe-score.png?v=3" alt="" class="card-icon"><span class="n">03 · Vibe score</span>
+      <h3>0–100, with the receipts</h3>
+      <p>Builder fingerprints, Tailwind density, div soup, <code>.cursorrules</code>, lockfiles,
+        tests. Not a quality score — a calibration hint for where to look.</p></div>
+    <div class="card"><img src="/static/icons/attribution.png?v=3" alt="" class="card-icon"><span class="n">04 · Attribution</span>
+      <h3>Who built it, who runs it</h3>
+      <p>Git history and AI co-author trailers, package author, footer and About scrape, domain
+        registration age via RDAP.</p></div>
+    <div class="card"><img src="/static/icons/stack.png?v=3" alt="" class="card-icon"><span class="n">05 · Stack</span>
+      <h3>Which builder produced this</h3>
+      <p>Lovable, v0, Bolt, Replit, Framer, Bubble — plus the framework, backend and host they
+        defaulted you into.</p></div>
+    <div class="card card-ok"><img src="/static/icons/red-team.png?v=3" alt="" class="card-icon"><span class="n n-ok">Shipped</span>
+      <h3>Red team</h3>
+      <p>Unauthenticated API replay, Supabase anon-key reads, IDOR, JWT weaknesses. Only ever
+        against your own localhost or a domain you've proven you own &mdash; the ownership gate
+        gates every probe, and probes stay read-only. Opt in with <code>--attack</code>.</p></div>
+  </div>
+</div></section>
+
+<section id="inputs"><div class="wrap">
+  <h2>Scan the source, not just the site</h2>
+  <p class="sub">A URL scan can't see the leaked key or the table without RLS — and that's usually
+    where the damage is. Checks are gated on what your input can support, and anything skipped is
+    listed in the report with the reason. A short report is never a clean one.</p>
+  <div class="scroll"><table>
+    <tr><th>Check</th><th class="c">--url</th><th class="c">--path</th><th class="c">--zip</th><th class="c">--github</th></tr>
+    <tr><td>Tech stack fingerprint</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+    <tr><td>Vibe score</td><td class="c part">partial</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+    <tr><td><b>Secrets in source</b></td><td class="c no">—</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+    <tr><td><b>Supabase RLS audit</b></td><td class="c no">—</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+    <tr><td>Stub / mock / dead-link scan</td><td class="c part">partial</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+    <tr><td>Headers, cookies, CORS</td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td>TLS certificate</td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td>Exposed .env / .git</td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td><b>Runtime errors, broken assets, secrets in the running app</b> <code>--browser</code></td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td>Dead-button detection (clicks) <code>--browser</code></td><td class="c part">yours only</td><td class="c no">—</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td>Git history, AI co-authors</td><td class="c no">—</td><td class="c yes">✓</td><td class="c no">—</td><td class="c yes">✓</td></tr>
+  </table></div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Run it</h2>
+  <p class="sub">Python 3.11+. No browser needed for the static checks; <code>--browser</code> drives Chromium through Playwright. No account, no upload —
+    it runs on your machine.</p>
+  <div class="grid g2">
+    <div>
+      <pre class="cmd">pip install "vibecheck-scanner @ git+https://github.com/sandstonesranch/vibecheck"</pre>
+      <pre class="cmd">vibecheck scan --path ./my-app
+vibecheck scan --github owner/repo
+vibecheck scan --zip ./lovable-export.zip
+vibecheck scan --url https://myapp.com
+vibecheck scan --url https://myapp.com --browser   # needs: pip install "vibecheck-scanner[browser] @ git+https://github.com/sandstonesranch/vibecheck"</pre>
+      <pre class="cmd"># CI gate
+vibecheck scan --path . --fail-on high</pre>
+    </div>
+    <div class="card">
+      <span class="n">Exit codes</span>
+      <ul class="tight">
+        <li><code>0</code> — nothing at or above your threshold</li>
+        <li><code>1</code> — findings (default threshold: high)</li>
+        <li><code>2</code> — usage error</li>
+        <li><code>3</code> — target refused on safety grounds</li>
+      </ul>
+      <p class="note" style="margin-top:14px">Preview build. <a href="mailto:pipelineaitech@gmail.com?subject=VibeCheck%20early%20access">Email us</a>
+        for early access while packaging lands.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="safety"><div class="wrap">
+  <h2>It can't be turned into an attack tool</h2>
+  <p class="sub">VibeCheck points at other people's systems, which means building it carelessly
+    would make it a weapon. The constraints aren't features — they're the reason it can exist.</p>
+  <div class="grid g2">
+    <div class="card"><img src="/static/icons/ownership.png?v=3" alt="" class="card-icon"><span class="n">Ownership required</span>
+      <h3>Active tests are gated</h3>
+      <p>Passive checks fetch only what any visitor could. Anything active needs your own
+        localhost, or a host you've proven you control via DNS TXT or a well-known file. The
+        scanner reads the proof itself. There is no flag to skip it.</p></div>
+    <div class="card"><img src="/static/icons/ssrf-proof.png?v=3" alt="" class="card-icon"><span class="n">SSRF-proof</span>
+      <h3>It won't fetch your metadata service</h3>
+      <p>http/https only. Loopback, private, link-local, reserved, CGNAT and cloud metadata
+        addresses are refused. Redirects are followed by hand with the target re-validated at
+        every hop, and a host resolving to <em>any</em> bad address is refused outright.</p></div>
+    <div class="card"><img src="/static/icons/secrets-redacted.png?v=3" alt="" class="card-icon"><span class="n">Secrets redacted</span>
+      <h3>Reports never contain a usable key</h3>
+      <p>Credentials are reduced to prefix, length and last four at the moment they're found —
+        <code>sk-…a1b2 (40 chars)</code>. No raw secret reaches a report, a log, or your terminal.</p></div>
+    <div class="card"><img src="/static/icons/read-only.png?v=3" alt="" class="card-icon"><span class="n">Read-only</span>
+      <h3>No exploits, ever</h3>
+      <p>Detection stops at proof of presence. No DELETE, no DROP, no unbounded UPDATE — on any
+        target, verified or not. The browser checks hold to the same rule: every write request a
+        page tries to send is aborted before it leaves your machine, and clicking is limited to
+        your own localhost or a domain you've proven you own. Rate limited and politely identified.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>&copy; 2026 Pipeline AI Technologies — VibeCheck is a <a href="https://devcalls.io">DevCalls.io</a> tool.</span>
+  <span style="margin-left:auto"><a href="mailto:pipelineaitech@gmail.com">pipelineaitech@gmail.com</a></span>
+</div></footer>
+
+<script>
+  (function(){
+    var toggle = document.getElementById('navToggle');
+    var menu = document.getElementById('navMenu');
+    var links = menu.querySelectorAll('a');
+    function setOpen(isOpen){
+      toggle.classList.toggle('open', isOpen);
+      menu.classList.toggle('open', isOpen);
+      toggle.setAttribute('aria-expanded', String(isOpen));
+    }
+    toggle.addEventListener('click', function(){
+      setOpen(!menu.classList.contains('open'));
+    });
+    links.forEach(function(link){
+      link.addEventListener('click', function(){ setOpen(false); });
+    });
+  })();
+</script>
+</body>
+</html>

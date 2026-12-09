@@ -1,0 +1,487 @@
+{
+  "target": "/home/sandi/vibecheck/examples/sample-app",
+  "kind": "path",
+  "started_at": "2026-12-01T21:19:25.773198Z",
+  "finished_at": "2026-12-01T21:19:25.787641Z",
+  "vibe_score": 90,
+  "vibe_band": "Heavy vibe signals",
+  "stack": {
+    "builder": [
+      "Lovable"
+    ],
+    "framework": [
+      "Next.js",
+      "React"
+    ],
+    "backend": [
+      "Supabase"
+    ],
+    "ui": [
+      "Tailwind CSS"
+    ],
+    "name": "my-saas-app",
+    "dependency_count": 5,
+    "runtimes": [
+      "Node.js"
+    ],
+    "attribution": {}
+  },
+  "findings": [
+    {
+      "code": "security.secret_in_source",
+      "title": "Supabase service-role JWT in src/App.tsx",
+      "detail": "Supabase service-role JWT found in src/App.tsx. This path is bundled and shipped to the browser, so the value is public to anyone who opens devtools.",
+      "severity": "critical",
+      "confidence": "firm",
+      "category": "security",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "Supabase service-role JWT: eyJh\u2026mnop (74 chars)",
+          "line": 6,
+          "url": null
+        }
+      ],
+      "remediation": "Rotate the credential, then move it server-side."
+    },
+    {
+      "code": "security.secret_in_source",
+      "title": "Stripe key in src/config.ts",
+      "detail": "Stripe key found in src/config.ts. This path is bundled and shipped to the browser, so the value is public to anyone who opens devtools.",
+      "severity": "critical",
+      "confidence": "firm",
+      "category": "security",
+      "evidence": [
+        {
+          "source": "src/config.ts",
+          "excerpt": "Stripe key: sk_\u2026vBnM (44 chars)",
+          "line": 1,
+          "url": null
+        }
+      ],
+      "remediation": "Rotate the credential, then move it server-side."
+    },
+    {
+      "code": "security.supabase_table_without_rls",
+      "title": "2 Supabase table(s) created without row-level security",
+      "detail": "A table with RLS disabled is readable, and often writable, by anyone holding the anon key -- which ships in the browser bundle by design. This is the single most common way vibe-coded Supabase apps leak data.",
+      "severity": "critical",
+      "confidence": "firm",
+      "category": "security",
+      "evidence": [
+        {
+          "source": "supabase/migrations/001_init.sql",
+          "excerpt": "CREATE TABLE profiles with no ENABLE ROW LEVEL SECURITY",
+          "line": 2,
+          "url": null
+        },
+        {
+          "source": "supabase/migrations/001_init.sql",
+          "excerpt": "CREATE TABLE payments with no ENABLE ROW LEVEL SECURITY",
+          "line": 8,
+          "url": null
+        }
+      ],
+      "remediation": "ALTER TABLE <t> ENABLE ROW LEVEL SECURITY, then add explicit policies. Verify by querying with the anon key."
+    },
+    {
+      "code": "attribution.no_license",
+      "title": "No licence file and no licence field",
+      "detail": "Unlicensed code is legally 'all rights reserved' by default.",
+      "severity": "low",
+      "confidence": "likely",
+      "category": "attribution",
+      "evidence": [
+        {
+          "source": ".",
+          "excerpt": "no LICENSE, no license field",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "honesty.coming_soon",
+      "title": "1 'coming soon' style placeholder(s)",
+      "detail": "Visible copy admitting a feature does not exist yet.",
+      "severity": "low",
+      "confidence": "firm",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "coming soon",
+          "line": 37,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "honesty.dead_links",
+      "title": "4 link(s) that go nowhere",
+      "detail": "Anchors with href=\"#\" or javascript:void(0) and no handler.",
+      "severity": "low",
+      "confidence": "likely",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "<a href=\"#\">",
+          "line": 29,
+          "url": null
+        },
+        {
+          "source": "src/App.tsx",
+          "excerpt": "<a href=\"#\">",
+          "line": 30,
+          "url": null
+        },
+        {
+          "source": "src/App.tsx",
+          "excerpt": "<a href=\"#\">",
+          "line": 31,
+          "url": null
+        },
+        {
+          "source": "src/App.tsx",
+          "excerpt": "<a href=\"javascript:void(0)\">",
+          "line": 32,
+          "url": null
+        }
+      ],
+      "remediation": "Point them at a real route or render them as plain text."
+    },
+    {
+      "code": "honesty.empty_handlers",
+      "title": "2 event handler(s) with an empty body",
+      "detail": "Named onX/handleX functions that do nothing. The control looks live and is not.",
+      "severity": "low",
+      "confidence": "likely",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "handleSubmit = async (e) => { }",
+          "line": 16,
+          "url": null
+        },
+        {
+          "source": "src/App.tsx",
+          "excerpt": "handleDelete = (id) => { // TODO: implement deletion }",
+          "line": 17,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "honesty.mock_data",
+      "title": "1 hardcoded mock dataset(s) in application code",
+      "detail": "Variables named mock/dummy/fake/sample holding inline data. In a shipped app this usually means a screen renders fixtures rather than anything real.",
+      "severity": "low",
+      "confidence": "likely",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "const mockUsers =",
+          "line": 9,
+          "url": null
+        }
+      ],
+      "remediation": "Replace with real data access, or gate behind an explicit demo mode."
+    },
+    {
+      "code": "honesty.not_implemented",
+      "title": "1 explicitly unimplemented code path(s)",
+      "detail": "Code that throws or logs 'not implemented'. If any of these sit behind a visible control, the interface promises something the app cannot do.",
+      "severity": "low",
+      "confidence": "firm",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "throw new Error('Not implemented",
+          "line": 21,
+          "url": null
+        }
+      ],
+      "remediation": "Either implement these or remove the UI that reaches them."
+    },
+    {
+      "code": "honesty.work_markers",
+      "title": "2 TODO/FIXME marker(s) across 2 files",
+      "detail": "About 1.00 per file. Normal in active development; worth reading if they cluster on user-facing paths.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "honesty",
+      "evidence": [
+        {
+          "source": "src/App.tsx",
+          "excerpt": "// TODO: wire this up to the real API",
+          "line": 15,
+          "url": null
+        },
+        {
+          "source": "src/App.tsx",
+          "excerpt": "// TODO: implement deletion",
+          "line": 18,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "builder.lovable",
+      "title": "Built with Lovable",
+      "detail": "Lovable fingerprints are present. That is not a flaw in itself, but it tells you how the code was produced and which default behaviours to check.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "stack",
+      "evidence": [
+        {
+          "source": "package.json",
+          "excerpt": "dependency lovable-tagger@^1.0.0",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.agent_artefacts",
+      "title": "AI coding-agent config files are committed",
+      "detail": "Files like these are instructions to a coding agent. Their presence says the code was agent-driven; it does not say it was unreviewed.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": ".cursorrules",
+          "excerpt": ".cursorrules present",
+          "line": null,
+          "url": null
+        },
+        {
+          "source": "CLAUDE.md",
+          "excerpt": "CLAUDE.md present",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.boilerplate_copy",
+      "title": "Template placeholder copy still in the page (4 spots)",
+      "detail": "Lorem ipsum, 555 numbers and 'Your Company Name' never got replaced.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "content",
+          "excerpt": "er border-gray-200 flex flex-col gap-2\">Lorem ipsum dolor sit amet</div>\n          <div cla",
+          "line": null,
+          "url": null
+        },
+        {
+          "source": "content",
+          "excerpt": "font-bold tracking-tight text-gray-900\">Your Company Name</div>\n          <div className=\"flex ga",
+          "line": null,
+          "url": null
+        },
+        {
+          "source": "content",
+          "excerpt": "[\n  { id: 1, name: 'Jane Doe', email: 'example@example.com' },\n  { id: 2, name: 'John Smith', emai",
+          "line": null,
+          "url": null
+        },
+        {
+          "source": "content",
+          "excerpt": "er border-gray-200 flex flex-col gap-2\">+1 (555) 123-4567</div>\n        </div>\n        <d",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.builder_fingerprint",
+      "title": "An AI site builder's fingerprint is present",
+      "detail": "See the stack findings for which builder and the evidence.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "stack",
+          "excerpt": "builder fingerprint matched",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.default_assets",
+      "title": "Scaffold default assets still present",
+      "detail": "The starter template's own logos and placeholders were never replaced.",
+      "severity": "info",
+      "confidence": "likely",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "public/vite.svg",
+          "excerpt": "vite.svg",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.div_soup",
+      "title": "Div-heavy markup (17.0 divs per semantic element)",
+      "detail": "Little semantic HTML. Hurts accessibility and SEO, and is characteristic of generated layouts.",
+      "severity": "info",
+      "confidence": "likely",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "markup",
+          "excerpt": "17 <div> against semantic elements",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.no_lockfile",
+      "title": "package.json with no lockfile",
+      "detail": "Nobody has installed and committed a resolved dependency set. Builds are not reproducible and dependency CVEs cannot be pinned.",
+      "severity": "info",
+      "confidence": "firm",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "package.json",
+          "excerpt": "no lockfile alongside",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.no_tests",
+      "title": "No test directory anywhere in the tree",
+      "detail": "A project with no tests at all is rarely a reviewed one.",
+      "severity": "info",
+      "confidence": "likely",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": ".",
+          "excerpt": "no tests/ test/ spec/ e2e/",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    },
+    {
+      "code": "vibe.tailwind_density",
+      "title": "High Tailwind utility density (6.9 classes/element)",
+      "detail": "Generated UI stacks utility classes rather than extracting components. High density usually means nobody refactored the output.",
+      "severity": "info",
+      "confidence": "likely",
+      "category": "vibe",
+      "evidence": [
+        {
+          "source": "markup",
+          "excerpt": "w-full max-w-4xl mx-auto px-4 py-8 bg-white rounded-lg shadow-md border border-gray-200",
+          "line": null,
+          "url": null
+        }
+      ],
+      "remediation": ""
+    }
+  ],
+  "skipped_checks": [
+    {
+      "check": "honesty.live",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "honesty.dead_click",
+      "reason": "Playwright dead-click detection lands in Phase 2",
+      "needs": []
+    },
+    {
+      "check": "security.headers",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "security.tls",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "security.exposed_paths",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "attribution.live",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "attribution.rdap",
+      "reason": "needs a reachable site (--url)",
+      "needs": [
+        "live_url"
+      ]
+    },
+    {
+      "check": "attribution.github",
+      "reason": "needs repository metadata (--github or a git checkout)",
+      "needs": [
+        "repo_meta"
+      ]
+    },
+    {
+      "check": "attribution.crtsh",
+      "reason": "certificate transparency is --deep only",
+      "needs": []
+    },
+    {
+      "check": "redteam",
+      "reason": "needs proof you own the target -- see 'vibecheck verify --url ...'",
+      "needs": [
+        "ownership_verified"
+      ]
+    }
+  ],
+  "capabilities": [
+    "source"
+  ],
+  "errors": [],
+  "tool_version": "0.1.0"
+}
