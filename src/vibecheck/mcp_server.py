@@ -42,7 +42,12 @@ import anyio
 import httpx
 from pydantic import BaseModel, Field
 
+from datetime import datetime, timezone
+
 from . import __version__, service
+
+_STARTED_MONO = time.monotonic()
+_STARTED_WALL = datetime.now(timezone.utc)
 from .fetch import BlockedTarget
 from .knowledge import HEADER_KNOWLEDGE, KNOWLEDGE, lookup
 from .models import ScanReport
@@ -211,14 +216,42 @@ def checks_for(mode: str) -> ChecksResult:
 # ── hosted limits ───────────────────────────────────────────────────────────
 
 
+def _sso_cookie_value(headers: Any) -> str:
+    """Extract the devcalls_sso cookie value from request headers, or ""."""
+    values = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    for part in values.get("cookie", "").split(";"):
+        part = part.strip()
+        if part.startswith("devcalls_sso="):
+            return part.split("=", 1)[1].strip()
+    return ""
+
+
+def _has_devcalls_auth(headers: Any) -> bool:
+    """True for DevCalls-authenticated callers (bearer+workspace, or the
+    shared SSO cookie). Only used to pick the rate-limit bucket;
+    consume_devcalls_quota still validates and charges (fail-closed)."""
+    values = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    authorization = values.get("authorization", "")
+    workspace = values.get("x-devcalls-workspace", "").strip()
+    if authorization.lower().startswith("bearer ") and workspace:
+        try:
+            UUID(workspace)
+            return True
+        except (ValueError, TypeError, AttributeError):
+            pass
+    return bool(_sso_cookie_value(headers))
+
+
 class Limits:
     """Rate limits, cache and concurrency for the public server."""
 
-    def __init__(self, *, per_ip_per_hour: int = 8, per_host_per_hour: int = 6,
+    def __init__(self, *, per_ip_per_hour: int = 8, per_ip_auth_per_hour: int = 60,
+                 per_host_per_hour: int = 6,
                  global_per_hour: int = 300, cache_ttl: float = 600.0,
                  max_concurrent: int = 3, cache_max: int = 256,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.per_ip = per_ip_per_hour
+        self.per_ip_auth = per_ip_auth_per_hour
         self.per_host = per_host_per_hour
         self.global_cap = global_per_hour
         self.cache_ttl = cache_ttl
@@ -228,6 +261,11 @@ class Limits:
         self._ip: dict[str, deque[float]] = {}
         self._host: dict[str, deque[float]] = {}
         self._global: deque[float] = deque()
+        self.max_concurrent = max_concurrent
+        self.total_admitted = 0
+        self.total_denied = 0
+        self.cache_hits = 0
+        self.cache_misses = 0
         self._cache: OrderedDict[str, tuple[float, ScanResult]] = OrderedDict()
 
     @staticmethod
@@ -241,37 +279,49 @@ class Limits:
                 table.pop(stale, None)
         return table.setdefault(key, deque())
 
-    def admit(self, ip: str, host: str) -> None:
+    def admit(self, ip: str, host: str, authenticated: bool = False) -> None:
         """Consume one scan from every budget, or raise ToolError saying which is full."""
         now = self.clock()
         g, i, h = self._global, self._bucket(self._ip, ip), self._bucket(self._host, host)
         for q in (g, i, h):
             self._trim(q, now)
         if len(g) >= self.global_cap:
+            self.total_denied += 1
             raise ToolError("The public VibeCheck server is at capacity this hour. Try again "
                             "later, or run it locally: pip install 'vibecheck[mcp]' && vibecheck-mcp")
-        if len(i) >= self.per_ip:
+        cap = self.per_ip_auth if authenticated else self.per_ip
+        if len(i) >= cap:
+            self.total_denied += 1
             wait = int(3600 - (now - i[0])) // 60 + 1
-            raise ToolError(f"Rate limit: {self.per_ip} scans per hour per client. Try again in "
-                            f"~{wait} min, or run VibeCheck locally for unlimited scans.")
+            hint = ("Your DevCalls plan allowance also applies."
+                    if authenticated else
+                    "Sign in with a DevCalls token (API/MCP) for higher limits, "
+                    "or run VibeCheck locally for unlimited scans.")
+            raise ToolError(f"Rate limit: {cap} scans per hour per client. Try again in "
+                            f"~{wait} min. {hint}")
         if len(h) >= self.per_host:
+            self.total_denied += 1
             raise ToolError(f"{host} has been scanned {self.per_host} times in the last hour; "
                             "this server limits scans per target so it cannot be used to "
                             "pressure one site. Reuse a recent result or run VibeCheck locally.")
         g.append(now)
         i.append(now)
         h.append(now)
+        self.total_admitted += 1
 
     def cache_get(self, key: str) -> ScanResult | None:
         hit = self._cache.get(key)
         if not hit:
+            self.cache_misses += 1
             return None
         ts, result = hit
         age = self.clock() - ts
         if age > self.cache_ttl:
             self._cache.pop(key, None)
+            self.cache_misses += 1
             return None
         self._cache.move_to_end(key)
+        self.cache_hits += 1
         return result.model_copy(update={"cached": True, "cache_age_seconds": int(age)})
 
     def cache_put(self, key: str, result: ScanResult) -> None:
@@ -308,6 +358,41 @@ def client_ip(ctx: Context | None) -> str:
     return "unknown"
 
 
+async def _consume_via_sso_cookie(cookie: str, product: str) -> None:
+    """Charge via the DevCalls SSO-consume endpoint (cookie peek, no rotation).
+
+    A missing/expired cookie falls back to anonymous silently (the anon
+    bucket already applied); a valid cookie is charged fail-closed exactly
+    like the bearer path.
+    """
+    base = os.environ.get("DEVCALLS_SSO_URL", "https://base.devcalls.io").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(
+                f"{base}/api/v1/auth/sso-consume",
+                json={"product": product},
+                headers={
+                    "Cookie": f"devcalls_sso={cookie}",
+                    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise ToolError("Could not verify DevCalls subscription; scan refused") from exc
+    if response.status_code == 401:
+        return
+    if response.status_code == 429:
+        raise ToolError("Your DevCalls monthly VibeCheck allowance is used up")
+    if response.status_code in (403, 404):
+        # Not entitled (e.g. a free DevCalls account): fall back to the
+        # anonymous hosted limits instead of refusing. Board rule
+        # (2026-12-10): guests get a free first scan to see it works
+        # before any signup/entitlement is expected. Entitled-but-
+        # exhausted accounts still fail closed on 429 above.
+        return
+    if response.status_code != 200:
+        raise ToolError("Could not verify DevCalls subscription; scan refused")
+
+
 async def consume_devcalls_quota(headers: Any, product: str = "vibecheck") -> None:
     """Charge authenticated DevCalls accounts against the central pooled quota.
 
@@ -319,6 +404,9 @@ async def consume_devcalls_quota(headers: Any, product: str = "vibecheck") -> No
     authorization = values.get("authorization", "")
     workspace = values.get("x-devcalls-workspace", "").strip()
     if not authorization and not workspace:
+        cookie = _sso_cookie_value(headers)
+        if cookie:
+            await _consume_via_sso_cookie(cookie, product)
         return
     if not authorization.lower().startswith("bearer ") or not workspace:
         raise ToolError("DevCalls subscription authorization requires a bearer token and workspace id")
@@ -519,7 +607,7 @@ def build_server(mode: str = "local", *, limits: Limits | None = None) -> MCPSer
         if hit is not None:
             return hit
         host = key.split("://", 1)[1].split("/", 1)[0]
-        limits.admit(client_ip(ctx), host)
+        limits.admit(client_ip(ctx), host, authenticated=_has_devcalls_auth(getattr(ctx, "headers", None)))
         await consume_devcalls_quota(getattr(ctx, "headers", None))
         started = time.monotonic()
         async with limits.slots:
@@ -680,6 +768,34 @@ def build_http_app(server: MCPServer, *, host: str, allowed_hosts: list[str]):
     async def healthz(_request: Request) -> JSONResponse:
         return JSONResponse({"ok": True, "name": "vibecheck", "version": __version__})
 
+    @server.custom_route("/statusz", methods=["GET"])
+    async def statusz(_request: Request) -> JSONResponse:
+        payload: dict[str, Any] = {
+            "ok": True,
+            "name": "vibecheck",
+            "version": __version__,
+            "mode": "hosted" if _hosted else "local",
+            "uptime_seconds": int(time.monotonic() - _STARTED_MONO),
+            "started_at": _STARTED_WALL.isoformat(),
+        }
+        if _limits is not None:
+            payload["limits"] = {
+                "per_ip_per_hour": _limits.per_ip,
+                "per_ip_auth_per_hour": _limits.per_ip_auth,
+                "per_host_per_hour": _limits.per_host,
+                "global_per_hour": _limits.global_cap,
+                "cache_ttl_seconds": int(_limits.cache_ttl),
+                "cache_entries": len(_limits._cache),
+                "max_concurrent": _limits.max_concurrent,
+            }
+            payload["counters"] = {
+                "admitted": _limits.total_admitted,
+                "denied": _limits.total_denied,
+                "cache_hits": _limits.cache_hits,
+                "cache_misses": _limits.cache_misses,
+            }
+        return JSONResponse(payload)
+
     # Plain JSON scan endpoint for the homepage scanner widget. Shares the exact
     # same hosted policy, SSRF guard, rate limits, cache and concurrency cap as
     # the MCP scan_url tool -- one hardened backend, two front doors.
@@ -716,7 +832,7 @@ def build_http_app(server: MCPServer, *, host: str, allowed_hosts: list[str]):
         ip = client_ip(_Ctx(request.headers))
         try:
             if _limits is not None:
-                _limits.admit(ip, host)
+                _limits.admit(ip, host, authenticated=_has_devcalls_auth(request.headers))
             await consume_devcalls_quota(request.headers)
         except ToolError as exc:
             message = str(exc)

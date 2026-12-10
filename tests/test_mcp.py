@@ -543,3 +543,84 @@ def test_remote_port_refusal_surfaces_through_the_mcp_tool(fake_scan) -> None:
     assert result.is_error
     assert "port scanning" in result.content[0].text
     assert fake_scan == []
+
+
+def test_authenticated_clients_get_higher_per_ip_cap() -> None:
+    lim = ms.Limits(per_ip_per_hour=2, per_ip_auth_per_hour=4,
+                    per_host_per_hour=99, clock=Clock())
+    for host in ("a.com", "b.com", "c.com", "d.com"):
+        lim.admit("1.1.1.1", host, authenticated=True)
+    with pytest.raises(ms.ToolError, match="Rate limit"):
+        lim.admit("1.1.1.1", "e.com", authenticated=True)
+    # anonymous callers from the same IP keep the lower cap
+    lim2 = ms.Limits(per_ip_per_hour=2, per_ip_auth_per_hour=4,
+                     per_host_per_hour=99, clock=Clock())
+    lim2.admit("1.1.1.1", "a.com")
+    lim2.admit("1.1.1.1", "b.com")
+    with pytest.raises(ms.ToolError, match="Rate limit"):
+        lim2.admit("1.1.1.1", "c.com")
+
+
+def test_sso_cookie_auth_detection() -> None:
+    assert ms._has_devcalls_auth({"cookie": "other=1; devcalls_sso=abc123"}) is True
+    assert ms._has_devcalls_auth({"cookie": "other=1"}) is False
+    assert ms._has_devcalls_auth({}) is False
+    assert ms._sso_cookie_value({"Cookie": "a=1; devcalls_sso=xyz; b=2"}) == "xyz"
+
+
+def test_sso_cookie_quota_paths(monkeypatch) -> None:
+    captured = {}
+
+    class FakeResp:
+        def __init__(self, status_code):
+            self.status_code = status_code
+
+    class FakeClient:
+        status = 200
+
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            captured["url"] = url
+            captured["json"] = json
+            captured["headers"] = headers
+            return FakeResp(self.status)
+
+    monkeypatch.setattr(ms.httpx, "AsyncClient", FakeClient)
+    headers = {"cookie": "devcalls_sso=testcookie"}
+    FakeClient.status = 200
+    run(lambda: ms.consume_devcalls_quota(headers))
+    assert captured["url"].endswith("/api/v1/auth/sso-consume")
+    assert "devcalls_sso=testcookie" in captured["headers"]["Cookie"]
+
+    FakeClient.status = 401
+    run(lambda: ms.consume_devcalls_quota(headers))  # stale cookie: anonymous fallback
+
+    FakeClient.status = 403
+    run(lambda: ms.consume_devcalls_quota(headers))  # not entitled: anonymous fallback (free first scan)
+
+    FakeClient.status = 404
+    run(lambda: ms.consume_devcalls_quota(headers))  # no product/access record: anonymous fallback
+
+    FakeClient.status = 429
+    with pytest.raises(ms.ToolError, match="allowance is used up"):
+        run(lambda: ms.consume_devcalls_quota(headers))
+
+
+def test_limits_status_counters() -> None:
+    lim = ms.Limits(per_ip_per_hour=1, per_host_per_hour=99, clock=Clock())
+    lim.admit("1.1.1.1", "a.com")
+    with pytest.raises(ms.ToolError, match="Rate limit"):
+        lim.admit("1.1.1.1", "b.com")
+    assert lim.total_admitted == 1
+    assert lim.total_denied == 1
+    assert lim.cache_get("https://nope.example/") is None
+    assert lim.cache_misses == 1
+    assert lim.cache_hits == 0
