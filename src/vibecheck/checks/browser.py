@@ -479,6 +479,8 @@ def _passive(browser, url, host, guard, ua, existing_codes, result, out_of_time)
             detail=f"Chromium could not load {url}: {str(exc).splitlines()[0][:140]}",
             severity=Severity.MEDIUM, category="browser", confidence=Confidence.LIKELY,
             evidence=[Evidence(source=url, url=url, excerpt=safe_excerpt(str(exc)[:200]))],
+            remediation="Open the page in a real browser and fix whatever stops it loading (a JavaScript crash, a missing asset, or a server error). Then re-scan to confirm it loads cleanly.",
+                
         ))
         return findings
     _wait_idle(page)
@@ -513,6 +515,8 @@ def _passive(browser, url, host, guard, ua, existing_codes, result, out_of_time)
             severity=Severity.LOW, category="browser", confidence=Confidence.FIRM,
             evidence=[Evidence(source=url, url=url, excerpt=safe_excerpt(e, width=200))
                       for e in page_errors[:5]],
+            remediation="Open the page, press F12 to open your browser console, and fix the JavaScript errors listed there. They usually point straight at the broken file and line.",
+                
         ))
     elif console_errors:
         findings.append(Finding(
@@ -622,6 +626,8 @@ def _passive(browser, url, host, guard, ua, existing_codes, result, out_of_time)
                     evidence=[Evidence(
                         source=url, url=url,
                         excerpt=f"scrollWidth {m['scrollW']}px > viewport {m['innerW']}px")],
+                        remediation="Something on the page is wider than a phone screen (often a fixed-width table, image, or banner). Make wide elements responsive: use max-width: 100% on images/embeds and let tables scroll inside a container instead of stretching the page.",
+                
                 ))
         except Exception:  # noqa: S110 - mobile pass is best-effort
             pass

@@ -127,6 +127,8 @@ def from_source(bundle: SourceBundle) -> tuple[dict, list[Finding]]:
                 detail="Unlicensed code is legally 'all rights reserved' by default.",
                 category="attribution", severity=Severity.LOW,
                 evidence=[Evidence(source=".", excerpt="no LICENSE, no license field")],
+                remediation="Add a LICENSE file to your project root (the standard MIT text from choosealicense.com works for most apps, with your name and year filled in). If you use package.json, set its license field too. Without one, the code is legally all-rights-reserved and nobody else may reuse it.",
+                
             ))
 
     return info, findings
@@ -276,6 +278,8 @@ def from_rdap(client: SafeClient, host: str) -> tuple[dict, list[Finding]]:
                     confidence=Confidence.FIRM,
                     evidence=[Evidence(source=f"rdap:{domain}",
                                        excerpt=f"registered {registered}")],
+                    remediation="Nothing to fix directly — this signal fades as the domain gets older. Meanwhile, build trust other ways: a named operator, a working contact address, and privacy/terms pages.",
+                
                 ))
         except ValueError:
             pass
@@ -288,6 +292,8 @@ def from_rdap(client: SafeClient, host: str) -> tuple[dict, list[Finding]]:
             severity=Severity.INFO, category="attribution",
             confidence=Confidence.FIRM,
             evidence=[Evidence(source=f"rdap:{domain}", excerpt=registrant[:120])],
+                remediation="Optional: publish your organisation name and a contact address on the site itself (footer or About page) so visitors do not have to rely on registration records.",
+                
         ))
 
     return info, findings

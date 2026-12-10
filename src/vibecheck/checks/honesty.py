@@ -166,6 +166,8 @@ def scan_source(bundle: SourceBundle) -> list[Finding]:
             detail="Named onX/handleX functions that do nothing. The control looks live and is not.",
             severity=Severity.LOW,
             category="honesty", evidence=empty[:8],
+            remediation="Wire each of these handlers up to do something real, or remove the button/link until it works. Search your code for the function names in the evidence to find them.",
+                
         ))
 
     if dead_links:
@@ -186,6 +188,8 @@ def scan_source(bundle: SourceBundle) -> list[Finding]:
             severity=Severity.LOW,
             category="honesty", confidence=Confidence.FIRM,
             evidence=coming_soon[:6],
+            remediation="Replace the placeholder with the real feature, a working waitlist or notify-me form, or honest status wording like 'in private beta'. Remove placeholder copy from production until it is ready.",
+                
         ))
 
     if markers:
@@ -198,6 +202,8 @@ def scan_source(bundle: SourceBundle) -> list[Finding]:
             category="honesty",
             confidence=Confidence.FIRM if density > 0.3 else Confidence.TENTATIVE,
             evidence=markers[:8],
+            remediation="Work through these TODO/FIXME items before launch, or move them into your issue tracker and delete the markers from shipped code so the codebase stays honest about what is finished.",
+                
         ))
 
     return findings
@@ -230,6 +236,7 @@ def scan_html(html: str, url: str) -> list[Finding]:
             category="honesty", evidence=[
                 Evidence(source=url, url=url, excerpt=safe_excerpt(d)) for d in dead[:6]
             ],
+            remediation="Point each dead link at a real page or action, or remove the link. Click every link on the live page and confirm none of them land on '#' or do nothing.",
         ))
 
     soon = [m.group(0) for m in COMING_SOON.finditer(copy)][:10]
@@ -242,6 +249,8 @@ def scan_html(html: str, url: str) -> list[Finding]:
             category="honesty", confidence=Confidence.FIRM,
             evidence=[Evidence(source=url, url=url, excerpt=safe_excerpt(s))
                       for s in soon[:5]],
+            remediation="Take the 'coming soon' promises off the live page. Replace them with honest status wording (for example 'in private beta — join the waitlist') or a working signup form, so visitors are not promised features that do not exist yet.",
+                
         ))
 
     return findings
