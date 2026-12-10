@@ -113,6 +113,8 @@ def check_headers(response: Response) -> list[Finding]:
             detail="Fine for public read-only data; a problem if any response is user-specific.",
             severity=Severity.LOW, category="security",
             evidence=[Evidence(source="headers", url=url, excerpt=f"ACAO: {acao}")],
+            remediation="If your API data is public and read-only, Access-Control-Allow-Origin: * is acceptable. If any response is specific to a signed-in user, replace '*' with your own domains only (for example https://app.yoursite.com).",
+                
         ))
 
     for raw in _set_cookie_values(response):
@@ -206,6 +208,7 @@ def check_tls(host: str, port: int = 443) -> list[Finding]:
             detail=f"Verification failed: {exc.verify_message or exc}",
             severity=Severity.HIGH, category="security", confidence=Confidence.FIRM,
             evidence=[Evidence(source=f"tls://{host}", excerpt=str(exc)[:160])],
+            remediation="Renew or replace the certificate, and make sure the full chain is served (domain certificate plus intermediates). Then test the result at ssllabs.com/ssltest.",
         )]
     except (OSError, ssl.SSLError) as exc:
         return [Finding(
@@ -214,6 +217,7 @@ def check_tls(host: str, port: int = 443) -> list[Finding]:
             detail=str(exc)[:200], severity=Severity.INFO, category="security",
             confidence=Confidence.TENTATIVE,
             evidence=[Evidence(source=f"tls://{host}", excerpt=str(exc)[:160])],
+            remediation="Check the server is listening for TLS on this port and reachable from the internet (firewall/security group), then retest. If the site only recently launched, wait for DNS and certificates to settle and scan again.",
         )]
 
     if version in ("TLSv1", "TLSv1.1"):
@@ -223,6 +227,7 @@ def check_tls(host: str, port: int = 443) -> list[Finding]:
             detail="TLS below 1.2 is deprecated and disabled in current browsers.",
             severity=Severity.MEDIUM, category="security", confidence=Confidence.FIRM,
             evidence=[Evidence(source=f"tls://{host}", excerpt=version or "")],
+            remediation="Turn off TLS 1.0/1.1 on the server and allow only TLS 1.2 or newer (in nginx: ssl_protocols TLSv1.2 TLSv1.3;). Modern browsers no longer accept the old versions.",
         ))
 
     not_after = (cert or {}).get("notAfter")
@@ -242,6 +247,7 @@ def check_tls(host: str, port: int = 443) -> list[Finding]:
                     severity=Severity.CRITICAL, category="security",
                     confidence=Confidence.FIRM,
                     evidence=[Evidence(source=f"tls://{host}", excerpt=f"notAfter {not_after}")],
+                    remediation="Renew the certificate immediately (most hosts do this automatically with Let's Encrypt — check why renewal stopped), then reload the web server so it picks up the new certificate.",
                 ))
             elif days < 14:
                 findings.append(Finding(
@@ -251,6 +257,7 @@ def check_tls(host: str, port: int = 443) -> list[Finding]:
                     severity=Severity.MEDIUM, category="security",
                     confidence=Confidence.FIRM,
                     evidence=[Evidence(source=f"tls://{host}", excerpt=f"notAfter {not_after}")],
+                    remediation="Renew the certificate now and check that automatic renewal is actually running (for example a working certbot timer), so the next expiry does not take the site down.",
                 ))
     return findings
 

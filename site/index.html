@@ -225,7 +225,8 @@
   .sc-pill b{color:var(--ink);font-weight:700}
   .sc-pill.crit b{color:var(--red)} .sc-pill.med b{color:var(--warn)} .sc-pill.low b{color:var(--cyan)}
   .sc-pill.ok{color:var(--ok);border-color:var(--ok-dim)}
-  .sc-findings{display:grid;gap:9px;margin:0 0 6px}
+  .sc-fix{margin:8px 0 2px;padding:10px 12px;border:1px solid #2ecc7144;background:#2ecc7112;border-radius:8px;font-size:.92rem;line-height:1.5;color:#d8f3e4}
+.sc-findings{display:grid;gap:9px;margin:0 0 6px}
   .sc-find{background:#07101a;border:1px solid var(--line);border-left:3px solid var(--dim);
     border-radius:9px;padding:11px 13px}
   .sc-find.sev-high,.sc-find.sev-critical{border-left-color:var(--red)}
@@ -671,7 +672,7 @@ vibecheck-mcp            # stdio, for your agent</pre>
       var ev=(f.evidence&&f.evidence[0]&&f.evidence[0].excerpt)?('<p class="fx">'+esc(f.evidence[0].excerpt)+'</p>'):'';
       return '<div class="sc-find sev-'+esc(f.severity)+'">'+
         '<div class="ft"><span>'+esc(f.title)+'</span><span class="sev">'+esc(f.severity)+'</span></div>'+
-        '<p class="fd">'+esc(f.detail)+'</p>'+ev+'</div>';}).join('');
+        '<p class="fd">'+esc(f.detail)+'</p>'+(f.remediation?'<div class="sc-fix"><b>How to fix:</b> '+esc(f.remediation)+'</div>':'')+ev+'</div>';}).join('');
     var omitted=d.findings_omitted?('<p class="sc-msg">…and '+d.findings_omitted+' more finding(s). The full report lists them all.</p>'):'';
     var skipped='';
     if(d.skipped_checks&&d.skipped_checks.length){
