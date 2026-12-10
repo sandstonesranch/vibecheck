@@ -317,6 +317,7 @@
 .sc-share-note{flex-basis:100%;margin:0;font-size:.88rem;color:var(--dim,#aec1c9)}
 @media(max-width:600px){.sc-report-actions button{flex:1 1 calc(50% - 10px)}}
 @media print{body.sc-printing *{visibility:hidden!important}body.sc-printing #sc-out,body.sc-printing #sc-out *{visibility:visible!important}body.sc-printing #sc-out{position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;background:#fff!important;color:#111!important;padding:0!important}body.sc-printing .sc-report-actions,body.sc-printing .sc-deeper,body.sc-printing .copy-btn{display:none!important}body.sc-printing .sc-find,body.sc-printing .sc-skipped{break-inside:avoid!important;border-color:#999!important;color:#111!important}body.sc-printing .sc-find *{color:#111!important}body.sc-printing a{color:#111!important;text-decoration:none!important}}
+.sample-badge{display:inline-block;background:#f5c518;color:#111;font-weight:800;letter-spacing:.08em;font-size:.72rem;padding:6px 12px;border-radius:999px;margin-bottom:12px;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -362,69 +363,11 @@
 
   <div class="status" style="margin-top:20px">
     <span><b>Live URL scan</b></span>
-    <span><a href="#report">See a real report &rarr;</a></span>
+    <span><a href="#report">See a sample report &darr;</a></span>
   </div>
 </div></div>
 
-<section id="report"><div class="wrap">
-  <h2>VibeCheck report, at a glance</h2>
-  <p class="sub">Sample output from a deliberately insecure demo app. The vibe score counts vibe-coded signals detected — higher means more of them, not safer.</p>
 
-  <div class="report-preview">
-    <div class="report-score-row">
-      <img src="/static/icons/vibe-score.png?v=3" alt="" width="52" height="52">
-      <div><h3>my-saas-app</h3><p>Vibe score <strong>90</strong><span>/100 · Heavy vibe signals</span></p></div>
-    </div>
-    <div class="report-severity" aria-label="Findings by severity">
-      <span class="report-critical"><b>3</b> critical</span>
-      <span class="report-low"><b>6</b> low</span>
-      <span class="report-info"><b>10</b> info</span>
-    </div>
-    <div class="report-highlights" aria-label="Example critical findings">
-      <div><img src="/static/icons/secrets-redacted.png?v=3" alt="" width="28" height="28"><span>Service-role key in browser bundle</span><code>src/App.tsx</code></div>
-      <div><img src="/static/icons/secrets-redacted.png?v=3" alt="" width="28" height="28"><span>Stripe key in source</span><code>src/config.ts</code></div>
-      <div><img src="/static/icons/security.png?v=3" alt="" width="28" height="28"><span>2 Supabase tables without RLS</span><code>001_init.sql</code></div>
-    </div>
-    <p class="report-caveat"><strong>11 checks did not run.</strong> A short report is not a clean one.</p>
-  </div>
-
-  <details class="report-full"><summary>View the full CLI report</summary>
-  <div class="term">
-    <div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i>
-      <span>vibecheck scan --path ./my-app</span></div>
-<pre>╭───────────────────────────── VibeCheck ─────────────────────────────╮
-│ my-saas-app                                                         │
-│ Vibe score  <span class="warnc">██████████████████░░</span>  90/100  Heavy vibe signals        │
-╰─────────────────────────────────────────────────────────────────────╯
-  <span class="muted">builder:</span> Lovable   <span class="muted">framework:</span> Next.js, React   <span class="muted">backend:</span> Supabase
-
- <span class="crit">3 critical</span>    <span class="low">6 low</span>    <span class="muted">10 info</span>
-
-          Finding                                   Where
-<span class="crit">CRITICAL</span>  Supabase service-role JWT in src/App.tsx   <span class="muted">src/App.tsx:6</span>
-<span class="crit">CRITICAL</span>  Stripe key in src/config.ts               <span class="muted">src/config.ts:1</span>
-<span class="crit">CRITICAL</span>  2 Supabase tables created without RLS     <span class="muted">001_init.sql:2</span>
-<span class="low">LOW</span>       1 explicitly unimplemented code path(s)   <span class="muted">src/App.tsx:21</span>
-<span class="low">LOW</span>       1 hardcoded mock dataset(s)               <span class="muted">src/App.tsx:9</span>
-<span class="low">LOW</span>       2 event handler(s) with an empty body     <span class="muted">src/App.tsx:16</span>
-<span class="low">LOW</span>       4 link(s) that go nowhere                 <span class="muted">src/App.tsx:29</span>
-<span class="low">LOW</span>       1 'coming soon' style placeholder(s)      <span class="muted">src/App.tsx:37</span>
-<span class="low">LOW</span>       No licence file and no licence field      <span class="muted">.</span>
-
-  <span class="muted">11 check(s) did not run:
-    security.headers — needs a reachable site (--url)
-    browser — browser checks are opt-in: pass --browser
-    honesty.dead_click — browser checks are opt-in: pass --browser
-    …and 8 more
-
-  Signals with evidence, not verdicts. A short report is not a clean one.</span></pre>
-  </div>
-  <p class="note" style="margin-top:14px">Also writes JSON and Markdown:
-    <code>--json report.json --markdown report.md</code>. Exits non-zero on findings, so it drops
-    straight into CI.</p>
-  </details>
-  </details>
-</div></section>
 
 <section id="how"><div class="wrap">
   <h2>What it actually looks for</h2>
@@ -607,6 +550,66 @@ vibecheck-mcp            # stdio, for your agent</pre>
         page tries to send is aborted before it leaves your machine, and clicking is limited to
         your own localhost or a domain you've proven you own. Rate limited and politely identified.</p></div>
   </div>
+</div></section>
+
+<section id="report"><div class="wrap">
+  <h2>VibeCheck report, at a glance</h2>
+  <p class="sub">Sample output from a deliberately insecure demo app. The vibe score counts vibe-coded signals detected — higher means more of them, not safer.</p>
+
+  <div class="sample-badge">Sample report — demo app, not your scan</div><div class="report-preview">
+    <div class="report-score-row">
+      <img src="/static/icons/vibe-score.png?v=3" alt="" width="52" height="52">
+      <div><h3>my-saas-app</h3><p>Vibe score <strong>90</strong><span>/100 · Heavy vibe signals</span></p></div>
+    </div>
+    <div class="report-severity" aria-label="Findings by severity">
+      <span class="report-critical"><b>3</b> critical</span>
+      <span class="report-low"><b>6</b> low</span>
+      <span class="report-info"><b>10</b> info</span>
+    </div>
+    <div class="report-highlights" aria-label="Example critical findings">
+      <div><img src="/static/icons/secrets-redacted.png?v=3" alt="" width="28" height="28"><span>Service-role key in browser bundle</span><code>src/App.tsx</code></div>
+      <div><img src="/static/icons/secrets-redacted.png?v=3" alt="" width="28" height="28"><span>Stripe key in source</span><code>src/config.ts</code></div>
+      <div><img src="/static/icons/security.png?v=3" alt="" width="28" height="28"><span>2 Supabase tables without RLS</span><code>001_init.sql</code></div>
+    </div>
+    <p class="report-caveat"><strong>11 checks did not run.</strong> A short report is not a clean one.</p>
+  </div>
+
+  <details class="report-full"><summary>View the full CLI report</summary>
+  <div class="term">
+    <div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i>
+      <span>vibecheck scan --path ./my-app</span></div>
+<pre>╭───────────────────────────── VibeCheck ─────────────────────────────╮
+│ my-saas-app                                                         │
+│ Vibe score  <span class="warnc">██████████████████░░</span>  90/100  Heavy vibe signals        │
+╰─────────────────────────────────────────────────────────────────────╯
+  <span class="muted">builder:</span> Lovable   <span class="muted">framework:</span> Next.js, React   <span class="muted">backend:</span> Supabase
+
+ <span class="crit">3 critical</span>    <span class="low">6 low</span>    <span class="muted">10 info</span>
+
+          Finding                                   Where
+<span class="crit">CRITICAL</span>  Supabase service-role JWT in src/App.tsx   <span class="muted">src/App.tsx:6</span>
+<span class="crit">CRITICAL</span>  Stripe key in src/config.ts               <span class="muted">src/config.ts:1</span>
+<span class="crit">CRITICAL</span>  2 Supabase tables created without RLS     <span class="muted">001_init.sql:2</span>
+<span class="low">LOW</span>       1 explicitly unimplemented code path(s)   <span class="muted">src/App.tsx:21</span>
+<span class="low">LOW</span>       1 hardcoded mock dataset(s)               <span class="muted">src/App.tsx:9</span>
+<span class="low">LOW</span>       2 event handler(s) with an empty body     <span class="muted">src/App.tsx:16</span>
+<span class="low">LOW</span>       4 link(s) that go nowhere                 <span class="muted">src/App.tsx:29</span>
+<span class="low">LOW</span>       1 'coming soon' style placeholder(s)      <span class="muted">src/App.tsx:37</span>
+<span class="low">LOW</span>       No licence file and no licence field      <span class="muted">.</span>
+
+  <span class="muted">11 check(s) did not run:
+    security.headers — needs a reachable site (--url)
+    browser — browser checks are opt-in: pass --browser
+    honesty.dead_click — browser checks are opt-in: pass --browser
+    …and 8 more
+
+  Signals with evidence, not verdicts. A short report is not a clean one.</span></pre>
+  </div>
+  <p class="note" style="margin-top:14px">Also writes JSON and Markdown:
+    <code>--json report.json --markdown report.md</code>. Exits non-zero on findings, so it drops
+    straight into CI.</p>
+  </details>
+  </details>
 </div></section>
 
 <footer><div class="wrap">
