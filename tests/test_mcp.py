@@ -604,8 +604,10 @@ def test_sso_cookie_quota_paths(monkeypatch) -> None:
     run(lambda: ms.consume_devcalls_quota(headers))  # stale cookie: anonymous fallback
 
     FakeClient.status = 403
-    with pytest.raises(ms.ToolError, match="not entitled"):
-        run(lambda: ms.consume_devcalls_quota(headers))
+    run(lambda: ms.consume_devcalls_quota(headers))  # not entitled: anonymous fallback (free first scan)
+
+    FakeClient.status = 404
+    run(lambda: ms.consume_devcalls_quota(headers))  # no product/access record: anonymous fallback
 
     FakeClient.status = 429
     with pytest.raises(ms.ToolError, match="allowance is used up"):

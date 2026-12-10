@@ -383,7 +383,12 @@ async def _consume_via_sso_cookie(cookie: str, product: str) -> None:
     if response.status_code == 429:
         raise ToolError("Your DevCalls monthly VibeCheck allowance is used up")
     if response.status_code in (403, 404):
-        raise ToolError("This DevCalls account or subscription is not entitled to VibeCheck")
+        # Not entitled (e.g. a free DevCalls account): fall back to the
+        # anonymous hosted limits instead of refusing. Board rule
+        # (2026-12-10): guests get a free first scan to see it works
+        # before any signup/entitlement is expected. Entitled-but-
+        # exhausted accounts still fail closed on 429 above.
+        return
     if response.status_code != 200:
         raise ToolError("Could not verify DevCalls subscription; scan refused")
 
