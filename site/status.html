@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeCheck — hosted scanner status</title>
+<meta name="description" content="Live status of the hosted VibeCheck scanner: version, uptime, limits and throughput counters.">
+<style>
+  :root{--bg:#0a0f12;--panel:#10181d;--border:#1e2b30;--text:#e6f2ef;--muted:#8fa39c;--mint:#37d5c9;--red:#ef4444}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6}
+  main{max-width:880px;margin:0 auto;padding:2rem 1.25rem 4rem}
+  a{color:var(--mint)} h1{font-size:2rem;margin:.2rem 0 .4rem}
+  p.lede{color:var(--muted);max-width:68ch}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1.4rem;margin-top:1.4rem}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--mint);margin-right:.5rem;vertical-align:baseline}
+  .dot.down{background:var(--red)}
+  dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.4rem;margin:0}
+  dt{color:var(--muted)} dd{margin:0;font-variant-numeric:tabular-nums}
+  .small{color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">← VibeCheck</a></p>
+<h1>Hosted scanner status</h1>
+<p class="lede">Live counters from the public VibeCheck server (passive URL scans over the web, HTTP API and MCP). Refreshes every 60 seconds.</p>
+
+<div class="card">
+  <p style="margin-top:0"><span class="dot" id="dot"></span><strong id="state">Checking…</strong>
+     <span class="small" id="updated"></span></p>
+  <dl>
+    <dt>Version</dt><dd id="version">—</dd>
+    <dt>Uptime</dt><dd id="uptime">—</dd>
+    <dt>Running since</dt><dd id="started">—</dd>
+    <dt>Scans admitted</dt><dd id="admitted">—</dd>
+    <dt>Scans rate-limited</dt><dd id="denied">—</dd>
+    <dt>Cache hits / misses</dt><dd id="cache">—</dd>
+    <dt>Cached reports</dt><dd id="entries">—</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;font-size:1.15rem">Hosted limits</h2>
+  <dl id="limits"><dt>Loading…</dt></dl>
+  <p class="small">Signed-in DevCalls accounts get the higher per-connection limit and are charged
+  against their plan allowance. Anonymous scans keep the separate abuse limits. Run it locally
+  (`pip install vibecheck-scanner[mcp]`) for unlimited scans.</p>
+</div>
+
+<p class="small">Counters reset whenever the service restarts. Aggregates only — no scan targets or caller identities are shown.</p>
+</main>
+<script>
+function humanUptime(s) {
+  var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'm';
+}
+function render(j) {
+  var dot = document.getElementById('dot');
+  document.getElementById('state').textContent = j.ok ? 'Operational' : 'Degraded';
+  dot.className = 'dot' + (j.ok ? '' : ' down');
+  document.getElementById('updated').textContent = '· updated ' + new Date().toLocaleTimeString();
+  document.getElementById('version').textContent = j.version || '—';
+  document.getElementById('uptime').textContent = humanUptime(j.uptime_seconds || 0);
+  document.getElementById('started').textContent = j.started_at ? new Date(j.started_at).toLocaleString() : '—';
+  var c = j.counters || {};
+  document.getElementById('admitted').textContent = c.admitted ?? '—';
+  document.getElementById('denied').textContent = c.denied ?? '—';
+  document.getElementById('cache').textContent = (c.cache_hits ?? '—') + ' / ' + (c.cache_misses ?? '—');
+  var L = j.limits || {};
+  document.getElementById('entries').textContent = L.cache_entries ?? '—';
+  document.getElementById('limits').innerHTML =
+    '<dt>Anonymous</dt><dd>' + (L.per_ip_per_hour ?? '—') + ' scans/hour per connection</dd>' +
+    '<dt>Signed-in</dt><dd>' + (L.per_ip_auth_per_hour ?? '—') + ' scans/hour per connection (plan allowance also applies)</dd>' +
+    '<dt>Per target</dt><dd>' + (L.per_host_per_hour ?? '—') + ' scans/hour</dd>' +
+    '<dt>Server-wide</dt><dd>' + (L.global_per_hour ?? '—') + ' scans/hour</dd>' +
+    '<dt>Concurrent</dt><dd>' + (L.max_concurrent ?? '—') + '</dd>' +
+    '<dt>Report cache</dt><dd>' + (L.cache_ttl_seconds ?? '—') + 's</dd>';
+}
+function load() {
+  fetch('/statusz', {credentials: 'same-origin'})
+    .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(render)
+    .catch(function() {
+      document.getElementById('state').textContent = 'Unreachable';
+      document.getElementById('dot').className = 'dot down';
+    });
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

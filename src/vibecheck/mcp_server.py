@@ -42,7 +42,12 @@ import anyio
 import httpx
 from pydantic import BaseModel, Field
 
+from datetime import datetime, timezone
+
 from . import __version__, service
+
+_STARTED_MONO = time.monotonic()
+_STARTED_WALL = datetime.now(timezone.utc)
 from .fetch import BlockedTarget
 from .knowledge import HEADER_KNOWLEDGE, KNOWLEDGE, lookup
 from .models import ScanReport
@@ -211,22 +216,30 @@ def checks_for(mode: str) -> ChecksResult:
 # ── hosted limits ───────────────────────────────────────────────────────────
 
 
-def _has_devcalls_auth(headers: Any) -> bool:
-    """True when both DevCalls credential headers are present and well-formed.
+def _sso_cookie_value(headers: Any) -> str:
+    """Extract the devcalls_sso cookie value from request headers, or ""."""
+    values = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    for part in values.get("cookie", "").split(";"):
+        part = part.strip()
+        if part.startswith("devcalls_sso="):
+            return part.split("=", 1)[1].strip()
+    return ""
 
-    Only used to pick the rate-limit bucket; consume_devcalls_quota still
-    validates the token and charges the pooled allowance (fail-closed).
-    """
+
+def _has_devcalls_auth(headers: Any) -> bool:
+    """True for DevCalls-authenticated callers (bearer+workspace, or the
+    shared SSO cookie). Only used to pick the rate-limit bucket;
+    consume_devcalls_quota still validates and charges (fail-closed)."""
     values = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
     authorization = values.get("authorization", "")
     workspace = values.get("x-devcalls-workspace", "").strip()
-    if not authorization.lower().startswith("bearer ") or not workspace:
-        return False
-    try:
-        UUID(workspace)
-    except (ValueError, TypeError, AttributeError):
-        return False
-    return True
+    if authorization.lower().startswith("bearer ") and workspace:
+        try:
+            UUID(workspace)
+            return True
+        except (ValueError, TypeError, AttributeError):
+            pass
+    return bool(_sso_cookie_value(headers))
 
 
 class Limits:
@@ -248,6 +261,11 @@ class Limits:
         self._ip: dict[str, deque[float]] = {}
         self._host: dict[str, deque[float]] = {}
         self._global: deque[float] = deque()
+        self.max_concurrent = max_concurrent
+        self.total_admitted = 0
+        self.total_denied = 0
+        self.cache_hits = 0
+        self.cache_misses = 0
         self._cache: OrderedDict[str, tuple[float, ScanResult]] = OrderedDict()
 
     @staticmethod
@@ -268,10 +286,12 @@ class Limits:
         for q in (g, i, h):
             self._trim(q, now)
         if len(g) >= self.global_cap:
+            self.total_denied += 1
             raise ToolError("The public VibeCheck server is at capacity this hour. Try again "
                             "later, or run it locally: pip install 'vibecheck[mcp]' && vibecheck-mcp")
         cap = self.per_ip_auth if authenticated else self.per_ip
         if len(i) >= cap:
+            self.total_denied += 1
             wait = int(3600 - (now - i[0])) // 60 + 1
             hint = ("Your DevCalls plan allowance also applies."
                     if authenticated else
@@ -280,23 +300,28 @@ class Limits:
             raise ToolError(f"Rate limit: {cap} scans per hour per client. Try again in "
                             f"~{wait} min. {hint}")
         if len(h) >= self.per_host:
+            self.total_denied += 1
             raise ToolError(f"{host} has been scanned {self.per_host} times in the last hour; "
                             "this server limits scans per target so it cannot be used to "
                             "pressure one site. Reuse a recent result or run VibeCheck locally.")
         g.append(now)
         i.append(now)
         h.append(now)
+        self.total_admitted += 1
 
     def cache_get(self, key: str) -> ScanResult | None:
         hit = self._cache.get(key)
         if not hit:
+            self.cache_misses += 1
             return None
         ts, result = hit
         age = self.clock() - ts
         if age > self.cache_ttl:
             self._cache.pop(key, None)
+            self.cache_misses += 1
             return None
         self._cache.move_to_end(key)
+        self.cache_hits += 1
         return result.model_copy(update={"cached": True, "cache_age_seconds": int(age)})
 
     def cache_put(self, key: str, result: ScanResult) -> None:
@@ -333,6 +358,36 @@ def client_ip(ctx: Context | None) -> str:
     return "unknown"
 
 
+async def _consume_via_sso_cookie(cookie: str, product: str) -> None:
+    """Charge via the DevCalls SSO-consume endpoint (cookie peek, no rotation).
+
+    A missing/expired cookie falls back to anonymous silently (the anon
+    bucket already applied); a valid cookie is charged fail-closed exactly
+    like the bearer path.
+    """
+    base = os.environ.get("DEVCALLS_SSO_URL", "https://base.devcalls.io").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(
+                f"{base}/api/v1/auth/sso-consume",
+                json={"product": product},
+                headers={
+                    "Cookie": f"devcalls_sso={cookie}",
+                    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise ToolError("Could not verify DevCalls subscription; scan refused") from exc
+    if response.status_code == 401:
+        return
+    if response.status_code == 429:
+        raise ToolError("Your DevCalls monthly VibeCheck allowance is used up")
+    if response.status_code in (403, 404):
+        raise ToolError("This DevCalls account or subscription is not entitled to VibeCheck")
+    if response.status_code != 200:
+        raise ToolError("Could not verify DevCalls subscription; scan refused")
+
+
 async def consume_devcalls_quota(headers: Any, product: str = "vibecheck") -> None:
     """Charge authenticated DevCalls accounts against the central pooled quota.
 
@@ -344,6 +399,9 @@ async def consume_devcalls_quota(headers: Any, product: str = "vibecheck") -> No
     authorization = values.get("authorization", "")
     workspace = values.get("x-devcalls-workspace", "").strip()
     if not authorization and not workspace:
+        cookie = _sso_cookie_value(headers)
+        if cookie:
+            await _consume_via_sso_cookie(cookie, product)
         return
     if not authorization.lower().startswith("bearer ") or not workspace:
         raise ToolError("DevCalls subscription authorization requires a bearer token and workspace id")
@@ -704,6 +762,34 @@ def build_http_app(server: MCPServer, *, host: str, allowed_hosts: list[str]):
     @server.custom_route("/healthz", methods=["GET"])
     async def healthz(_request: Request) -> JSONResponse:
         return JSONResponse({"ok": True, "name": "vibecheck", "version": __version__})
+
+    @server.custom_route("/statusz", methods=["GET"])
+    async def statusz(_request: Request) -> JSONResponse:
+        payload: dict[str, Any] = {
+            "ok": True,
+            "name": "vibecheck",
+            "version": __version__,
+            "mode": "hosted" if _hosted else "local",
+            "uptime_seconds": int(time.monotonic() - _STARTED_MONO),
+            "started_at": _STARTED_WALL.isoformat(),
+        }
+        if _limits is not None:
+            payload["limits"] = {
+                "per_ip_per_hour": _limits.per_ip,
+                "per_ip_auth_per_hour": _limits.per_ip_auth,
+                "per_host_per_hour": _limits.per_host,
+                "global_per_hour": _limits.global_cap,
+                "cache_ttl_seconds": int(_limits.cache_ttl),
+                "cache_entries": len(_limits._cache),
+                "max_concurrent": _limits.max_concurrent,
+            }
+            payload["counters"] = {
+                "admitted": _limits.total_admitted,
+                "denied": _limits.total_denied,
+                "cache_hits": _limits.cache_hits,
+                "cache_misses": _limits.cache_misses,
+            }
+        return JSONResponse(payload)
 
     # Plain JSON scan endpoint for the homepage scanner widget. Shares the exact
     # same hosted policy, SSRF guard, rate limits, cache and concurrency cap as
