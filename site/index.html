@@ -473,7 +473,7 @@
     <li>
       <div class="sh">Install it</div>
       <div class="sd">Python 3.11+. That's the only requirement for the static checks.</div>
-      <pre class="cmd">pip install "vibecheck-scanner @ git+https://github.com/sandstonesranch/vibecheck"</pre>
+      <pre class="cmd">pip install vibecheck-scanner</pre>
     </li>
     <li>
       <div class="sh">Point it at your code</div>
@@ -489,7 +489,7 @@
       <div class="sh">Go deeper (optional)</div>
       <div class="sd">Opt in to the checks that touch a running app. Both are off by default.</div>
       <div class="modes">
-        <div class="mode"><code>--browser</code><span>runtime errors, dead buttons, secrets in the live app. Needs <code>pip install "vibecheck-scanner[browser] @ git+https://github.com/sandstonesranch/vibecheck"</code></span></div>
+        <div class="mode"><code>--browser</code><span>runtime errors, dead buttons, secrets in the live app. Needs <code>pip install "vibecheck-scanner[browser]"</code></span></div>
         <div class="mode"><code>--attack</code><span>read-only red-team probes — only against your own localhost or a domain you've proven you own</span></div>
       </div>
     </li>
@@ -565,7 +565,7 @@
       <span class="n" id="mcp">Local MCP — full power</span>
       <p>The hosted server is URL-only. For source, localhost, browser and red-team scanning, run the
         MCP server on your own machine — same tools, no limits.</p>
-      <pre class="cmd">pip install "vibecheck-scanner[mcp] @ git+https://github.com/sandstonesranch/vibecheck"
+      <pre class="cmd">pip install "vibecheck-scanner[mcp]"
 vibecheck-mcp            # stdio, for your agent</pre>
     </div>
     <div class="card">

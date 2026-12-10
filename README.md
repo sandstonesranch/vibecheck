@@ -32,7 +32,7 @@ LOW       1 explicitly unimplemented code path(s)    src/App.tsx:21
 ## Install
 
 ```bash
-pip install -e .            # or: pip install "vibecheck-scanner @ git+https://github.com/sandstonesranch/vibecheck"
+pip install -e .            # or: pip install vibecheck-scanner
 vibecheck --help
 ```
 
